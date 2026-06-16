@@ -1,0 +1,9 @@
+venv_tfjs/
+datos/
+modelo/saved_model/
+modelo/entrenamiento.png
+__pycache__/
+*.pyc
+capturas/
+dev_test.py
+camara.py

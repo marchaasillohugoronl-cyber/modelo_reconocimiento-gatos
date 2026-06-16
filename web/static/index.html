@@ -1,0 +1,473 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>🐾 Clasificador Perros vs Gatos</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      background: linear-gradient(135deg, #0f0c29, #302b63, #24243e);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 1rem;
+      color: #f0f0f0;
+    }
+
+    .card {
+      background: rgba(255,255,255,0.07);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(255,255,255,0.15);
+      border-radius: 1.5rem;
+      padding: 2rem;
+      width: 100%;
+      max-width: 560px;
+      box-shadow: 0 25px 60px rgba(0,0,0,0.4);
+    }
+
+    h1 {
+      text-align: center;
+      font-size: 1.8rem;
+      font-weight: 700;
+      margin-bottom: 0.3rem;
+      background: linear-gradient(90deg, #a78bfa, #60a5fa);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .subtitle { text-align: center; color: #a0a0b0; font-size: 0.85rem; margin-bottom: 1.5rem; }
+
+    /* ── Tabs ── */
+    .tabs { display: flex; gap: 0.5rem; margin-bottom: 1.25rem; }
+    .tab {
+      flex: 1; padding: 0.6rem; border: none; border-radius: 0.6rem;
+      background: rgba(255,255,255,0.08); color: #c0c0d0;
+      cursor: pointer; font-size: 0.9rem; font-weight: 600; transition: all 0.2s;
+    }
+    .tab.active { background: linear-gradient(90deg,#7c3aed,#2563eb); color: #fff; }
+
+    /* ── Panel imagen ── */
+    #panel-imagen { display: block; }
+
+    .drop-zone {
+      border: 2px dashed rgba(167,139,250,0.5); border-radius: 1rem;
+      padding: 2rem; text-align: center; cursor: pointer;
+      transition: all 0.25s; background: rgba(167,139,250,0.05); position: relative;
+    }
+    .drop-zone:hover, .drop-zone.drag-over { border-color:#a78bfa; background:rgba(167,139,250,0.12); }
+    .drop-zone input[type=file] { position:absolute; inset:0; opacity:0; cursor:pointer; }
+    .drop-icon { font-size: 3rem; margin-bottom: 0.5rem; }
+    .drop-text { color: #c0b8e8; font-size: 0.9rem; }
+
+    #preview-wrap { display:none; margin-top:1rem; text-align:center; }
+    #preview { max-width:100%; max-height:260px; border-radius:0.75rem; box-shadow:0 8px 24px rgba(0,0,0,0.4); object-fit:cover; }
+
+    /* ── Panel cámara ── */
+    #panel-camara { display: none; }
+
+    .video-wrap {
+      position: relative; border-radius: 1rem; overflow: hidden;
+      background: #000; aspect-ratio: 4/3;
+    }
+    #video { width:100%; height:100%; object-fit:cover; display:block; transform: scaleX(-1); }
+    #canvas-hidden { display: none; }
+
+    /* Overlay de predicción sobre el video */
+    .video-overlay {
+      position: absolute; inset: 0; pointer-events: none;
+      display: flex; flex-direction: column; justify-content: flex-end;
+    }
+    .pred-bar {
+      background: linear-gradient(transparent, rgba(0,0,0,0.75));
+      padding: 1rem 1rem 0.75rem;
+    }
+    .pred-clase {
+      font-size: 1.6rem; font-weight: 800; letter-spacing: 0.05em;
+      transition: color 0.3s;
+    }
+    .pred-clase.perros { color: #60a5fa; }
+    .pred-clase.gatos  { color: #f9a8d4; }
+    .pred-conf { font-size: 0.8rem; color: #d0d0e0; margin-top: 0.1rem; }
+
+    /* Barra de confianza inferior */
+    .conf-strip {
+      height: 5px;
+      background: linear-gradient(90deg, #7c3aed, #2563eb);
+      transition: width 0.4s ease;
+    }
+
+    /* FPS badge */
+    .fps-badge {
+      position: absolute; top: 0.6rem; right: 0.6rem;
+      background: rgba(0,0,0,0.5); border-radius: 0.4rem;
+      padding: 0.2rem 0.5rem; font-size: 0.7rem; color: #aaa;
+    }
+
+    /* Botón cámara trasera/delantera */
+    .cam-controls { display: flex; gap: 0.5rem; margin-top: 0.75rem; }
+    .cam-btn {
+      flex:1; padding: 0.6rem; border: 1px solid rgba(255,255,255,0.15);
+      background: rgba(255,255,255,0.07); color: #c0c0d0; border-radius: 0.6rem;
+      cursor: pointer; font-size: 0.85rem; transition: all 0.2s;
+    }
+    .cam-btn:hover { background: rgba(255,255,255,0.14); }
+    .cam-btn.active { background: rgba(124,58,237,0.4); border-color: #7c3aed; color:#fff; }
+
+    /* ── Botón principal ── */
+    .btn-main {
+      display: block; width: 100%; margin-top: 1.25rem; padding: 0.85rem;
+      font-size: 1rem; font-weight: 600; color: #fff;
+      background: linear-gradient(90deg, #7c3aed, #2563eb);
+      border: none; border-radius: 0.75rem; cursor: pointer;
+      transition: opacity 0.2s, transform 0.1s;
+    }
+    .btn-main:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-main:not(:disabled):hover { opacity: 0.9; transform: translateY(-1px); }
+
+    /* ── Resultado (imagen) ── */
+    #resultado {
+      display: none; margin-top: 1.5rem; padding: 1.25rem;
+      border-radius: 1rem; background: rgba(255,255,255,0.06);
+      border: 1px solid rgba(255,255,255,0.1);
+    }
+    .resultado-clase { font-size: 2rem; text-align: center; font-weight: 800; }
+    .resultado-clase.perros { color: #60a5fa; }
+    .resultado-clase.gatos  { color: #f9a8d4; }
+    .confianza-label { text-align:center; color:#a0a0b0; font-size:0.85rem; margin:0.25rem 0 1rem; }
+
+    .prob-row { margin-bottom: 0.6rem; }
+    .prob-header { display:flex; justify-content:space-between; font-size:0.8rem; color:#c0c0d0; margin-bottom:0.25rem; }
+    .bar-bg { background:rgba(255,255,255,0.1); border-radius:999px; height:10px; overflow:hidden; }
+    .bar-fill { height:100%; border-radius:999px; transition:width 0.6s cubic-bezier(.25,.8,.25,1); }
+    .bar-fill.perros { background: linear-gradient(90deg,#3b82f6,#60a5fa); }
+    .bar-fill.gatos  { background: linear-gradient(90deg,#ec4899,#f9a8d4); }
+
+    .error { color:#f87171; text-align:center; font-size:0.9rem; margin-top:1rem; }
+    .spinner { display:inline-block; width:18px; height:18px; border:3px solid rgba(255,255,255,0.3); border-top-color:#fff; border-radius:50%; animation:spin 0.7s linear infinite; vertical-align:middle; margin-right:0.4rem; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    #tfjs-badge { text-align:center; font-size:0.7rem; color:#6b7280; margin-top:1.25rem; }
+  </style>
+</head>
+<body>
+<div class="card">
+  <h1>🐾 Perros vs Gatos</h1>
+  <p class="subtitle">MobileNetV2 · TensorFlow.js · Tiempo real</p>
+
+  <!-- Tabs -->
+  <div class="tabs">
+    <button class="tab active" onclick="switchTab('imagen')">📸 Imagen</button>
+    <button class="tab"        onclick="switchTab('camara')">📹 Cámara en vivo</button>
+  </div>
+
+  <!-- ── Panel: subir imagen ─────────────────────────────── -->
+  <div id="panel-imagen">
+    <div class="drop-zone" id="dropZone">
+      <input type="file" id="fileInput" accept="image/*" />
+      <div class="drop-icon">📸</div>
+      <div class="drop-text">Arrastra una imagen aquí<br>o haz clic para seleccionar</div>
+    </div>
+    <div id="preview-wrap"><img id="preview" src="" alt="Vista previa" /></div>
+    <button class="btn-main" id="btnPredict" disabled>Clasificar imagen</button>
+    <div id="resultado"></div>
+    <p id="errorMsg" class="error" style="display:none"></p>
+  </div>
+
+  <!-- ── Panel: cámara en vivo ───────────────────────────── -->
+  <div id="panel-camara">
+    <div class="video-wrap">
+      <video id="video" autoplay playsinline muted></video>
+      <canvas id="canvas-hidden"></canvas>
+
+      <div class="video-overlay">
+        <div class="pred-bar" id="predBar" style="display:none">
+          <div class="pred-clase" id="predClase">--</div>
+          <div class="pred-conf"  id="predConf"></div>
+        </div>
+        <div class="conf-strip" id="confStrip" style="width:0%"></div>
+      </div>
+
+      <div class="fps-badge" id="fpsBadge">-- fps</div>
+    </div>
+
+    <div class="cam-controls">
+      <button class="cam-btn active" id="btnFrontal"  onclick="cambiarCamara('user')">🤳 Delantera</button>
+      <button class="cam-btn"        id="btnTrasera"  onclick="cambiarCamara('environment')">📷 Trasera</button>
+    </div>
+
+    <button class="btn-main" id="btnCamara" onclick="toggleCamara()">▶ Iniciar cámara</button>
+    <p id="camError" class="error" style="display:none"></p>
+  </div>
+
+  <p id="tfjs-badge">Cargando modelo TF.js…</p>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.20.0/dist/tf.min.js"></script>
+<script>
+// ═══════════════════════════════════════════════════════════
+//  Estado global
+// ═══════════════════════════════════════════════════════════
+const IMG_SIZE = 224;
+let modelo   = null;
+let clasemap = null;   // { "gatos":0, "perros":1 }
+let imagenActual = null;
+
+// Cámara
+let stream       = null;
+let camaraActiva = false;
+let facing       = 'user';       // 'user' | 'environment'
+let rafId        = null;
+let frameCount   = 0;
+let t0           = performance.now();
+
+// ═══════════════════════════════════════════════════════════
+//  Cargar modelo TF.js
+// ═══════════════════════════════════════════════════════════
+const badge = document.getElementById('tfjs-badge');
+
+async function cargarModelo() {
+  try {
+    const [mod, resp] = await Promise.all([
+      tf.loadLayersModel('/static/modelo_tfjs/model.json'),
+      fetch('/static/modelo_tfjs/clases.json')
+    ]);
+    modelo   = mod;
+    clasemap = await resp.json();
+    badge.textContent = '✓ Modelo TF.js cargado · inferencia en el navegador';
+    badge.style.color = '#34d399';
+  } catch (e) {
+    badge.textContent = '⚠ Usando servidor Flask para inferencia';
+    console.warn('TF.js:', e.message);
+  }
+}
+
+// ═══════════════════════════════════════════════════════════
+//  Tabs
+// ═══════════════════════════════════════════════════════════
+function switchTab(tab) {
+  document.querySelectorAll('.tab').forEach((t,i) => t.classList.toggle('active', i === (tab==='imagen'?0:1)));
+  document.getElementById('panel-imagen').style.display = tab === 'imagen' ? 'block' : 'none';
+  document.getElementById('panel-camara').style.display = tab === 'camara' ? 'block' : 'none';
+  if (tab === 'imagen' && camaraActiva) pararCamara();
+}
+
+// ═══════════════════════════════════════════════════════════
+//  Panel imagen
+// ═══════════════════════════════════════════════════════════
+const dropZone    = document.getElementById('dropZone');
+const fileInput   = document.getElementById('fileInput');
+const previewWrap = document.getElementById('preview-wrap');
+const previewImg  = document.getElementById('preview');
+const btnPredict  = document.getElementById('btnPredict');
+
+['dragenter','dragover'].forEach(e =>
+  dropZone.addEventListener(e, ev => { ev.preventDefault(); dropZone.classList.add('drag-over'); }));
+['dragleave','drop'].forEach(e =>
+  dropZone.addEventListener(e, ev => { ev.preventDefault(); dropZone.classList.remove('drag-over'); }));
+dropZone.addEventListener('drop', ev => { if (ev.dataTransfer.files[0]) cargarImagen(ev.dataTransfer.files[0]); });
+fileInput.addEventListener('change', () => { if (fileInput.files[0]) cargarImagen(fileInput.files[0]); });
+
+function cargarImagen(file) {
+  imagenActual = file;
+  previewImg.src = URL.createObjectURL(file);
+  previewWrap.style.display = 'block';
+  btnPredict.disabled = false;
+  document.getElementById('resultado').style.display = 'none';
+  document.getElementById('errorMsg').style.display  = 'none';
+}
+
+btnPredict.addEventListener('click', async () => {
+  if (!imagenActual) return;
+  btnPredict.disabled = true;
+  btnPredict.innerHTML = '<span class="spinner"></span>Analizando...';
+  document.getElementById('errorMsg').style.display = 'none';
+  try {
+    const result = modelo ? await predecirTFJS(imagenActual) : await predecirFlask(imagenActual);
+    mostrarResultado(result);
+  } catch (err) {
+    const el = document.getElementById('errorMsg');
+    el.textContent = '❌ ' + err.message; el.style.display = 'block';
+  } finally {
+    btnPredict.disabled = false; btnPredict.textContent = 'Clasificar imagen';
+  }
+});
+
+function mostrarResultado({ clase, confianza, probabilidad }) {
+  const div   = document.getElementById('resultado');
+  const emoji = clase === 'perros' ? '🐶' : '🐱';
+  const nombre = clase.charAt(0).toUpperCase() + clase.slice(1);
+  const probs  = Object.entries(probabilidad).sort((a,b) => b[1]-a[1]);
+  div.innerHTML = `
+    <div class="resultado-clase ${clase}">${emoji} ${nombre}</div>
+    <p class="confianza-label">${confianza}% de confianza</p>
+    ${probs.map(([et, pct]) => `
+      <div class="prob-row">
+        <div class="prob-header"><span>${et.charAt(0).toUpperCase()+et.slice(1)}</span><span>${pct}%</span></div>
+        <div class="bar-bg"><div class="bar-fill ${et}" style="width:${pct}%"></div></div>
+      </div>`).join('')}`;
+  div.style.display = 'block';
+}
+
+// ═══════════════════════════════════════════════════════════
+//  Panel cámara — tiempo real
+// ═══════════════════════════════════════════════════════════
+const video      = document.getElementById('video');
+const canvas     = document.getElementById('canvas-hidden');
+const ctx        = canvas.getContext('2d');
+const predBar    = document.getElementById('predBar');
+const predClase  = document.getElementById('predClase');
+const predConf   = document.getElementById('predConf');
+const confStrip  = document.getElementById('confStrip');
+const fpsBadge   = document.getElementById('fpsBadge');
+const btnCamara  = document.getElementById('btnCamara');
+
+async function iniciarCamara() {
+  const constraints = {
+    video: { facingMode: facing, width: { ideal: 640 }, height: { ideal: 480 } },
+    audio: false
+  };
+  try {
+    stream = await navigator.mediaDevices.getUserMedia(constraints);
+    video.srcObject = stream;
+    await video.play();
+    camaraActiva = true;
+    btnCamara.textContent = '⏹ Detener cámara';
+    document.getElementById('camError').style.display = 'none';
+    loopInferencia();
+  } catch (e) {
+    const el = document.getElementById('camError');
+    el.textContent = '❌ ' + (e.name === 'NotAllowedError'
+      ? 'Permiso de cámara denegado. Acepta el permiso en el navegador.'
+      : e.message);
+    el.style.display = 'block';
+  }
+}
+
+function pararCamara() {
+  if (rafId) cancelAnimationFrame(rafId);
+  if (stream) stream.getTracks().forEach(t => t.stop());
+  stream = null; camaraActiva = false;
+  btnCamara.textContent = '▶ Iniciar cámara';
+  predBar.style.display = 'none';
+  confStrip.style.width = '0%';
+  fpsBadge.textContent  = '-- fps';
+}
+
+function toggleCamara() {
+  camaraActiva ? pararCamara() : iniciarCamara();
+}
+
+function cambiarCamara(modo) {
+  facing = modo;
+  document.getElementById('btnFrontal').classList.toggle('active', modo === 'user');
+  document.getElementById('btnTrasera').classList.toggle('active', modo === 'environment');
+  // Espejo solo en cámara frontal
+  video.style.transform = modo === 'user' ? 'scaleX(-1)' : 'scaleX(1)';
+  if (camaraActiva) { pararCamara(); iniciarCamara(); }
+}
+
+// Captura un frame del video → tensor
+function capturarTensor() {
+  canvas.width  = IMG_SIZE;
+  canvas.height = IMG_SIZE;
+  // Deshacer espejo del CSS para inferencia correcta
+  ctx.save();
+  if (facing === 'user') { ctx.translate(IMG_SIZE, 0); ctx.scale(-1, 1); }
+  ctx.drawImage(video, 0, 0, IMG_SIZE, IMG_SIZE);
+  ctx.restore();
+  return tf.tidy(() =>
+    tf.browser.fromPixels(canvas).toFloat().div(255).expandDims(0)
+  );
+}
+
+const COLORES_CLASE = { perros: '#60a5fa', gatos: '#f9a8d4' };
+
+async function loopInferencia() {
+  if (!camaraActiva) return;
+
+  frameCount++;
+  const ahora = performance.now();
+
+  // Inferencia cada 6 frames ≈ 10 fps de inferencia con cámara a 60 fps
+  if (frameCount % 6 === 0 && video.readyState >= 2) {
+    try {
+      let prob;
+      if (modelo) {
+        const t   = capturarTensor();
+        const out = modelo.predict(t);
+        prob = (await out.data())[0];
+        t.dispose(); out.dispose();
+      } else {
+        // Fallback: toma captura y manda a Flask
+        canvas.width = IMG_SIZE; canvas.height = IMG_SIZE;
+        ctx.drawImage(video, 0, 0, IMG_SIZE, IMG_SIZE);
+        const blob = await new Promise(r => canvas.toBlob(r, 'image/jpeg', 0.8));
+        const fd   = new FormData(); fd.append('imagen', blob, 'frame.jpg');
+        const res  = await fetch('/api/predecir', { method:'POST', body: fd });
+        const json = await res.json();
+        prob = json.probabilidad?.perros / 100 ?? 0.5;
+      }
+
+      const idx       = prob > 0.5 ? 1 : 0;
+      const inv       = clasemap ? Object.fromEntries(Object.entries(clasemap).map(([k,v])=>[v,k])) : {0:'gatos',1:'perros'};
+      const clase     = inv[idx] ?? (idx===1?'perros':'gatos');
+      const confianza = idx === 1 ? prob : 1 - prob;
+
+      predClase.textContent = (clase === 'perros' ? '🐶' : '🐱') + '  ' + clase.toUpperCase();
+      predClase.className   = `pred-clase ${clase}`;
+      predConf.textContent  = `${(confianza*100).toFixed(0)}% de confianza`;
+      confStrip.style.width = `${confianza*100}%`;
+      confStrip.style.background = `linear-gradient(90deg, ${COLORES_CLASE[clase]}, ${COLORES_CLASE[clase]}88)`;
+      predBar.style.display = 'block';
+    } catch (_) {}
+  }
+
+  // FPS display cada 30 frames
+  if (frameCount % 30 === 0) {
+    const fps = (30 / ((ahora - t0) / 1000)).toFixed(0);
+    fpsBadge.textContent = `${fps} fps`;
+    t0 = ahora;
+  }
+
+  rafId = requestAnimationFrame(loopInferencia);
+}
+
+// ═══════════════════════════════════════════════════════════
+//  Inferencia compartida
+// ═══════════════════════════════════════════════════════════
+async function predecirTFJS(file) {
+  const bitmap = await createImageBitmap(file);
+  const tensor = tf.tidy(() =>
+    tf.browser.fromPixels(bitmap).resizeBilinear([IMG_SIZE,IMG_SIZE]).toFloat().div(255).expandDims(0)
+  );
+  const out  = modelo.predict(tensor);
+  const prob = (await out.data())[0];
+  tensor.dispose(); out.dispose();
+
+  const inv   = Object.fromEntries(Object.entries(clasemap).map(([k,v])=>[v,k]));
+  const idx   = prob > 0.5 ? 1 : 0;
+  const clase = inv[idx] ?? String(idx);
+  const conf  = idx === 1 ? prob : 1 - prob;
+  return {
+    clase, confianza: +(conf*100).toFixed(2),
+    probabilidad: { [inv[0]??'0']: +((1-prob)*100).toFixed(2), [inv[1]??'1']: +(prob*100).toFixed(2) }
+  };
+}
+
+async function predecirFlask(file) {
+  const fd = new FormData(); fd.append('imagen', file);
+  const r  = await fetch('/api/predecir', { method:'POST', body:fd });
+  if (!r.ok) { const e = await r.json(); throw new Error(e.error || 'Error servidor'); }
+  return r.json();
+}
+
+// ═══════════════════════════════════════════════════════════
+//  Init
+// ═══════════════════════════════════════════════════════════
+cargarModelo();
+</script>
+</body>
+</html>

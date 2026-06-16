@@ -1,0 +1,10 @@
+venv_tfjs/
+datos/
+modelo/saved_model/
+modelo/entrenamiento.png
+__pycache__/
+*.pyc
+*.py
+!web/app.py
+.git/
+capturas/

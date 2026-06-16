@@ -1,0 +1,11 @@
+services:
+  app:
+    build: .
+    ports:
+      - "5000:5000"
+    environment:
+      - TF_CPP_MIN_LOG_LEVEL=2
+    restart: unless-stopped
+    # Monta el modelo como volumen para reemplazarlo sin rebuildar
+    volumes:
+      - ./modelo:/app/modelo:ro
