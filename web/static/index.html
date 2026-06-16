@@ -1,473 +1,765 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>🐾 Clasificador Perros vs Gatos</title>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Detector Visual IA</title>
   <style>
-    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg:      #050816;
+      --card:    rgba(255,255,255,0.04);
+      --border:  rgba(255,255,255,0.08);
+      --person:  #f59e0b;
+      --dog:     #3b82f6;
+      --cat:     #ec4899;
+      --bird:    #10b981;
+      --other:   #8b5cf6;
+      --accent:  #7c3aed;
+      --text:    #e2e8f0;
+      --muted:   #64748b;
+    }
+    *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
 
     body {
-      font-family: 'Segoe UI', system-ui, sans-serif;
-      background: linear-gradient(135deg, #0f0c29, #302b63, #24243e);
+      font-family:'Segoe UI',system-ui,sans-serif;
+      background: var(--bg);
+      color: var(--text);
       min-height: 100vh;
       display: flex;
+      flex-direction: column;
       align-items: center;
-      justify-content: center;
-      padding: 1rem;
-      color: #f0f0f0;
     }
 
-    .card {
-      background: rgba(255,255,255,0.07);
-      backdrop-filter: blur(12px);
-      border: 1px solid rgba(255,255,255,0.15);
-      border-radius: 1.5rem;
-      padding: 2rem;
+    /* ── Header ─────────────────────────────────────── */
+    header {
       width: 100%;
-      max-width: 560px;
-      box-shadow: 0 25px 60px rgba(0,0,0,0.4);
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+      padding: 1rem 1.5rem;
+      background: rgba(255,255,255,0.03);
+      border-bottom: 1px solid var(--border);
+      backdrop-filter: blur(12px);
+      position: sticky; top: 0; z-index: 100;
     }
-
-    h1 {
-      text-align: center;
-      font-size: 1.8rem;
-      font-weight: 700;
-      margin-bottom: 0.3rem;
-      background: linear-gradient(90deg, #a78bfa, #60a5fa);
-      -webkit-background-clip: text;
-      -webkit-text-fill-color: transparent;
+    .logo { font-size: 1.8rem; line-height: 1; }
+    .title-wrap h1 { font-size: 1.1rem; font-weight: 700; letter-spacing:.03em; }
+    .title-wrap p  { font-size: 0.72rem; color: var(--muted); }
+    .model-status {
+      margin-left: auto;
+      display: flex; align-items: center; gap: 0.4rem;
+      font-size: 0.78rem; color: var(--muted);
     }
-    .subtitle { text-align: center; color: #a0a0b0; font-size: 0.85rem; margin-bottom: 1.5rem; }
+    .status-dot {
+      width: 8px; height: 8px; border-radius: 50%;
+      background: var(--muted);
+      transition: background .4s, box-shadow .4s;
+    }
+    .status-dot.ready  { background:#22c55e; box-shadow:0 0 6px #22c55e; }
+    .status-dot.error  { background:#ef4444; }
+    .status-dot.loading{ background:#f59e0b; animation: pulse-dot .8s infinite; }
+    @keyframes pulse-dot { 50%{ opacity:.3; } }
 
-    /* ── Tabs ── */
-    .tabs { display: flex; gap: 0.5rem; margin-bottom: 1.25rem; }
+    /* ── Tabs ────────────────────────────────────────── */
+    .tabs {
+      display: flex; gap: .5rem;
+      padding: 1rem 1.5rem 0;
+      width: 100%; max-width: 1100px;
+    }
     .tab {
-      flex: 1; padding: 0.6rem; border: none; border-radius: 0.6rem;
-      background: rgba(255,255,255,0.08); color: #c0c0d0;
-      cursor: pointer; font-size: 0.9rem; font-weight: 600; transition: all 0.2s;
+      padding: .45rem 1.2rem; border: 1px solid var(--border);
+      background: var(--card); color: var(--muted);
+      border-radius: .6rem; cursor: pointer; font-size: .88rem;
+      font-weight: 600; transition: all .2s;
     }
-    .tab.active { background: linear-gradient(90deg,#7c3aed,#2563eb); color: #fff; }
-
-    /* ── Panel imagen ── */
-    #panel-imagen { display: block; }
-
-    .drop-zone {
-      border: 2px dashed rgba(167,139,250,0.5); border-radius: 1rem;
-      padding: 2rem; text-align: center; cursor: pointer;
-      transition: all 0.25s; background: rgba(167,139,250,0.05); position: relative;
+    .tab.active {
+      background: linear-gradient(135deg, #7c3aed, #2563eb);
+      border-color: transparent; color: #fff;
+      box-shadow: 0 4px 16px rgba(124,58,237,.35);
     }
-    .drop-zone:hover, .drop-zone.drag-over { border-color:#a78bfa; background:rgba(167,139,250,0.12); }
-    .drop-zone input[type=file] { position:absolute; inset:0; opacity:0; cursor:pointer; }
-    .drop-icon { font-size: 3rem; margin-bottom: 0.5rem; }
-    .drop-text { color: #c0b8e8; font-size: 0.9rem; }
 
-    #preview-wrap { display:none; margin-top:1rem; text-align:center; }
-    #preview { max-width:100%; max-height:260px; border-radius:0.75rem; box-shadow:0 8px 24px rgba(0,0,0,0.4); object-fit:cover; }
-
-    /* ── Panel cámara ── */
-    #panel-camara { display: none; }
-
-    .video-wrap {
-      position: relative; border-radius: 1rem; overflow: hidden;
-      background: #000; aspect-ratio: 4/3;
+    /* ── Main grid ───────────────────────────────────── */
+    .main {
+      display: grid;
+      grid-template-columns: 1fr 300px;
+      gap: 1rem;
+      padding: 1rem 1.5rem 2rem;
+      width: 100%; max-width: 1100px;
     }
-    #video { width:100%; height:100%; object-fit:cover; display:block; transform: scaleX(-1); }
-    #canvas-hidden { display: none; }
+    @media(max-width:750px){
+      .main{ grid-template-columns:1fr; }
+      .stats-panel{ order: -1; }
+    }
 
-    /* Overlay de predicción sobre el video */
-    .video-overlay {
+    /* ── Canvas panel ────────────────────────────────── */
+    .canvas-panel {
+      position: relative;
+      background: #000;
+      border-radius: 1rem;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      aspect-ratio: 4/3;
+    }
+    #outputCanvas {
+      width: 100%; height: 100%;
+      display: block; object-fit: contain;
+    }
+    #videoEl { display: none; }
+
+    /* Drop overlay */
+    .drop-overlay {
+      position: absolute; inset: 0;
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      cursor: pointer; transition: background .2s;
+    }
+    .drop-overlay.hidden { display: none; }
+    .drop-overlay:hover  { background: rgba(124,58,237,.08); }
+    .drop-overlay.drag   { background: rgba(124,58,237,.18); border: 2px dashed var(--accent); }
+    .drop-overlay input  { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+    .drop-icon2 { font-size: 3.5rem; margin-bottom: .6rem; opacity: .6; }
+    .drop-text2 { color: var(--muted); font-size: .9rem; text-align: center; }
+
+    /* FPS + scan line overlay */
+    .canvas-overlay {
       position: absolute; inset: 0; pointer-events: none;
-      display: flex; flex-direction: column; justify-content: flex-end;
     }
-    .pred-bar {
-      background: linear-gradient(transparent, rgba(0,0,0,0.75));
-      padding: 1rem 1rem 0.75rem;
+    .fps-chip {
+      position: absolute; top: .6rem; right: .6rem;
+      background: rgba(0,0,0,.6); border: 1px solid var(--border);
+      border-radius: .4rem; padding: .15rem .5rem;
+      font-size: .72rem; color: #94a3b8; font-family: monospace;
     }
-    .pred-clase {
-      font-size: 1.6rem; font-weight: 800; letter-spacing: 0.05em;
-      transition: color 0.3s;
+    .scanning-line {
+      position: absolute; left: 0; right: 0; height: 2px;
+      background: linear-gradient(90deg, transparent, #7c3aed, transparent);
+      opacity: 0; top: 0;
     }
-    .pred-clase.perros { color: #60a5fa; }
-    .pred-clase.gatos  { color: #f9a8d4; }
-    .pred-conf { font-size: 0.8rem; color: #d0d0e0; margin-top: 0.1rem; }
+    .scanning-line.active {
+      opacity: 1;
+      animation: scan 2s linear infinite;
+    }
+    @keyframes scan { from{ top: 0; } to{ top: 100%; } }
 
-    /* Barra de confianza inferior */
-    .conf-strip {
-      height: 5px;
-      background: linear-gradient(90deg, #7c3aed, #2563eb);
-      transition: width 0.4s ease;
+    /* Camera controls */
+    .cam-controls {
+      position: absolute; bottom: .75rem; left: 50%;
+      transform: translateX(-50%);
+      display: flex; gap: .5rem;
+    }
+    .cam-ctrl-btn {
+      background: rgba(0,0,0,.6); border: 1px solid var(--border);
+      color: #fff; border-radius: .5rem; padding: .4rem .85rem;
+      cursor: pointer; font-size: .8rem; backdrop-filter: blur(8px);
+      transition: all .2s;
+    }
+    .cam-ctrl-btn:hover { background: rgba(124,58,237,.4); border-color: var(--accent); }
+    .cam-ctrl-btn.active { background: rgba(124,58,237,.5); border-color: var(--accent); }
+
+    /* ── Stats panel ─────────────────────────────────── */
+    .stats-panel {
+      display: flex; flex-direction: column; gap: .75rem;
     }
 
-    /* FPS badge */
-    .fps-badge {
-      position: absolute; top: 0.6rem; right: 0.6rem;
-      background: rgba(0,0,0,0.5); border-radius: 0.4rem;
-      padding: 0.2rem 0.5rem; font-size: 0.7rem; color: #aaa;
+    .stat-card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 1rem; padding: 1rem;
     }
 
-    /* Botón cámara trasera/delantera */
-    .cam-controls { display: flex; gap: 0.5rem; margin-top: 0.75rem; }
-    .cam-btn {
-      flex:1; padding: 0.6rem; border: 1px solid rgba(255,255,255,0.15);
-      background: rgba(255,255,255,0.07); color: #c0c0d0; border-radius: 0.6rem;
-      cursor: pointer; font-size: 0.85rem; transition: all 0.2s;
+    .stat-header {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: .75rem;
     }
-    .cam-btn:hover { background: rgba(255,255,255,0.14); }
-    .cam-btn.active { background: rgba(124,58,237,0.4); border-color: #7c3aed; color:#fff; }
-
-    /* ── Botón principal ── */
-    .btn-main {
-      display: block; width: 100%; margin-top: 1.25rem; padding: 0.85rem;
-      font-size: 1rem; font-weight: 600; color: #fff;
-      background: linear-gradient(90deg, #7c3aed, #2563eb);
-      border: none; border-radius: 0.75rem; cursor: pointer;
-      transition: opacity 0.2s, transform 0.1s;
+    .stat-title { font-size: .8rem; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; }
+    .count-badge {
+      background: linear-gradient(135deg,#7c3aed,#2563eb);
+      color: #fff; border-radius: 999px;
+      padding: .1rem .55rem; font-size: .78rem; font-weight: 700;
+      min-width: 22px; text-align: center;
+      transition: all .3s;
     }
-    .btn-main:disabled { opacity: 0.45; cursor: not-allowed; }
-    .btn-main:not(:disabled):hover { opacity: 0.9; transform: translateY(-1px); }
 
-    /* ── Resultado (imagen) ── */
-    #resultado {
-      display: none; margin-top: 1.5rem; padding: 1.25rem;
-      border-radius: 1rem; background: rgba(255,255,255,0.06);
-      border: 1px solid rgba(255,255,255,0.1);
+    /* Detection card */
+    .det-card {
+      display: flex; align-items: center; gap: .65rem;
+      padding: .6rem .75rem;
+      background: rgba(255,255,255,.03);
+      border: 1px solid rgba(255,255,255,.06);
+      border-left: 3px solid var(--c, var(--other));
+      border-radius: .6rem;
+      margin-bottom: .45rem;
+      transition: all .3s;
+      animation: fadeIn .3s ease;
     }
-    .resultado-clase { font-size: 2rem; text-align: center; font-weight: 800; }
-    .resultado-clase.perros { color: #60a5fa; }
-    .resultado-clase.gatos  { color: #f9a8d4; }
-    .confianza-label { text-align:center; color:#a0a0b0; font-size:0.85rem; margin:0.25rem 0 1rem; }
+    @keyframes fadeIn { from{ opacity:0; transform:translateY(4px); } }
+    .det-emoji { font-size: 1.3rem; line-height: 1; }
+    .det-info  { flex: 1; min-width: 0; }
+    .det-name  { font-size: .82rem; font-weight: 700; }
+    .det-bar   { height: 4px; background: rgba(255,255,255,.08); border-radius: 99px; margin-top: .25rem; overflow: hidden; }
+    .det-fill  { height: 100%; border-radius: 99px; background: var(--c, var(--other)); transition: width .5s ease; }
+    .det-pct   { font-size: .82rem; font-weight: 700; color: var(--c, var(--other)); min-width: 36px; text-align: right; }
 
-    .prob-row { margin-bottom: 0.6rem; }
-    .prob-header { display:flex; justify-content:space-between; font-size:0.8rem; color:#c0c0d0; margin-bottom:0.25rem; }
-    .bar-bg { background:rgba(255,255,255,0.1); border-radius:999px; height:10px; overflow:hidden; }
-    .bar-fill { height:100%; border-radius:999px; transition:width 0.6s cubic-bezier(.25,.8,.25,1); }
-    .bar-fill.perros { background: linear-gradient(90deg,#3b82f6,#60a5fa); }
-    .bar-fill.gatos  { background: linear-gradient(90deg,#ec4899,#f9a8d4); }
+    .no-dets   { color: var(--muted); font-size: .82rem; text-align: center; padding: 1rem 0; }
 
-    .error { color:#f87171; text-align:center; font-size:0.9rem; margin-top:1rem; }
-    .spinner { display:inline-block; width:18px; height:18px; border:3px solid rgba(255,255,255,0.3); border-top-color:#fff; border-radius:50%; animation:spin 0.7s linear infinite; vertical-align:middle; margin-right:0.4rem; }
-    @keyframes spin { to { transform: rotate(360deg); } }
+    /* Summary pills */
+    .summary-row { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .25rem; }
+    .summary-pill {
+      display: flex; align-items: center; gap: .3rem;
+      background: rgba(255,255,255,.05);
+      border: 1px solid var(--border);
+      border-radius: 999px; padding: .25rem .65rem;
+      font-size: .78rem;
+    }
+    .summary-pill span { font-weight: 700; }
 
-    #tfjs-badge { text-align:center; font-size:0.7rem; color:#6b7280; margin-top:1.25rem; }
+    /* Tips card */
+    .tips { font-size: .75rem; color: var(--muted); line-height: 1.6; }
+    .tips b { color: var(--text); }
+
+    /* ── Action bar ───────────────────────────────────── */
+    .action-bar {
+      width: 100%; max-width: 1100px;
+      padding: 0 1.5rem 1.5rem;
+      display: flex; gap: .75rem;
+    }
+    .btn-action {
+      flex: 1; padding: .8rem; font-size: .95rem; font-weight: 700;
+      border: none; border-radius: .75rem; cursor: pointer;
+      background: linear-gradient(135deg, #7c3aed, #2563eb);
+      color: #fff; transition: opacity .2s, transform .1s;
+      box-shadow: 0 4px 20px rgba(124,58,237,.3);
+    }
+    .btn-action:disabled { opacity: .4; cursor: not-allowed; box-shadow: none; }
+    .btn-action:not(:disabled):hover { opacity: .9; transform: translateY(-1px); }
+    .btn-action.danger {
+      background: linear-gradient(135deg,#dc2626,#9f1239);
+      box-shadow: 0 4px 20px rgba(220,38,38,.3);
+    }
+
+    .spinner { display:inline-block; width:14px; height:14px;
+      border:2.5px solid rgba(255,255,255,.3); border-top-color:#fff;
+      border-radius:50%; animation:spin .7s linear infinite;
+      vertical-align:middle; margin-right:.4rem; }
+    @keyframes spin{ to{ transform:rotate(360deg); } }
+
+    /* ── Model loading screen ────────────────────────── */
+    #loadScreen {
+      position: fixed; inset: 0; z-index: 999;
+      background: var(--bg);
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center; gap: 1rem;
+    }
+    .load-logo { font-size: 4rem; animation: float 2s ease-in-out infinite; }
+    @keyframes float{ 0%,100%{ transform: translateY(0); } 50%{ transform: translateY(-8px); } }
+    .load-title { font-size: 1.4rem; font-weight: 800; }
+    .load-sub   { color: var(--muted); font-size: .88rem; }
+    .load-bar   { width: 240px; height: 4px; background: rgba(255,255,255,.08); border-radius: 99px; overflow: hidden; }
+    .load-fill  { height: 100%; background: linear-gradient(90deg,#7c3aed,#2563eb); border-radius: 99px; animation: loadpulse 1.4s ease-in-out infinite; }
+    @keyframes loadpulse{ 0%{ width:0% } 50%{ width:80% } 100%{ width:100% } }
   </style>
 </head>
 <body>
-<div class="card">
-  <h1>🐾 Perros vs Gatos</h1>
-  <p class="subtitle">MobileNetV2 · TensorFlow.js · Tiempo real</p>
 
-  <!-- Tabs -->
-  <div class="tabs">
-    <button class="tab active" onclick="switchTab('imagen')">📸 Imagen</button>
-    <button class="tab"        onclick="switchTab('camara')">📹 Cámara en vivo</button>
+<!-- Loading screen -->
+<div id="loadScreen">
+  <div class="load-logo">🐾</div>
+  <div class="load-title">Detector Visual IA</div>
+  <div class="load-sub" id="loadMsg">Cargando modelos de detección…</div>
+  <div class="load-bar"><div class="load-fill"></div></div>
+</div>
+
+<!-- Header -->
+<header>
+  <div class="logo">🐾</div>
+  <div class="title-wrap">
+    <h1>Detector Visual IA</h1>
+    <p>COCO-SSD · MobileNetV2 · TensorFlow.js</p>
   </div>
+  <div class="model-status">
+    <div class="status-dot loading" id="statusDot"></div>
+    <span id="statusText">Cargando…</span>
+  </div>
+</header>
 
-  <!-- ── Panel: subir imagen ─────────────────────────────── -->
-  <div id="panel-imagen">
-    <div class="drop-zone" id="dropZone">
-      <input type="file" id="fileInput" accept="image/*" />
-      <div class="drop-icon">📸</div>
-      <div class="drop-text">Arrastra una imagen aquí<br>o haz clic para seleccionar</div>
+<!-- Tabs -->
+<div class="tabs">
+  <button class="tab active" onclick="switchTab('imagen')">📸 Imagen</button>
+  <button class="tab"        onclick="switchTab('camara')">📹 Cámara en vivo</button>
+</div>
+
+<!-- Main grid -->
+<div class="main">
+
+  <!-- Canvas panel -->
+  <div class="canvas-panel" id="canvasPanel">
+    <canvas id="outputCanvas"></canvas>
+    <video  id="videoEl" playsinline muted></video>
+
+    <!-- Drop zone -->
+    <div class="drop-overlay" id="dropOverlay">
+      <input type="file" id="fileInput" accept="image/*"/>
+      <div class="drop-icon2">📸</div>
+      <div class="drop-text2">Arrastra una imagen aquí<br>o haz clic para seleccionar</div>
     </div>
-    <div id="preview-wrap"><img id="preview" src="" alt="Vista previa" /></div>
-    <button class="btn-main" id="btnPredict" disabled>Clasificar imagen</button>
-    <div id="resultado"></div>
-    <p id="errorMsg" class="error" style="display:none"></p>
-  </div>
 
-  <!-- ── Panel: cámara en vivo ───────────────────────────── -->
-  <div id="panel-camara">
-    <div class="video-wrap">
-      <video id="video" autoplay playsinline muted></video>
-      <canvas id="canvas-hidden"></canvas>
-
-      <div class="video-overlay">
-        <div class="pred-bar" id="predBar" style="display:none">
-          <div class="pred-clase" id="predClase">--</div>
-          <div class="pred-conf"  id="predConf"></div>
-        </div>
-        <div class="conf-strip" id="confStrip" style="width:0%"></div>
+    <!-- Overlay: FPS, scan line, cam buttons -->
+    <div class="canvas-overlay">
+      <div class="fps-chip" id="fpsBadge" style="display:none">-- fps</div>
+      <div class="scanning-line" id="scanLine"></div>
+      <div class="cam-controls" id="camControls" style="display:none">
+        <button class="cam-ctrl-btn active" id="btnFront" onclick="flipCam('user')">🤳 Delantera</button>
+        <button class="cam-ctrl-btn"        id="btnBack"  onclick="flipCam('environment')">📷 Trasera</button>
       </div>
-
-      <div class="fps-badge" id="fpsBadge">-- fps</div>
     </div>
-
-    <div class="cam-controls">
-      <button class="cam-btn active" id="btnFrontal"  onclick="cambiarCamara('user')">🤳 Delantera</button>
-      <button class="cam-btn"        id="btnTrasera"  onclick="cambiarCamara('environment')">📷 Trasera</button>
-    </div>
-
-    <button class="btn-main" id="btnCamara" onclick="toggleCamara()">▶ Iniciar cámara</button>
-    <p id="camError" class="error" style="display:none"></p>
   </div>
 
-  <p id="tfjs-badge">Cargando modelo TF.js…</p>
+  <!-- Stats panel -->
+  <div class="stats-panel">
+
+    <!-- Detections list -->
+    <div class="stat-card">
+      <div class="stat-header">
+        <span class="stat-title">Detecciones</span>
+        <span class="count-badge" id="detCount">0</span>
+      </div>
+      <div id="detList"><p class="no-dets">Sube una imagen o activa la cámara</p></div>
+    </div>
+
+    <!-- Summary -->
+    <div class="stat-card" id="summaryCard" style="display:none">
+      <div class="stat-header"><span class="stat-title">Resumen</span></div>
+      <div class="summary-row" id="summaryRow"></div>
+    </div>
+
+    <!-- Tips -->
+    <div class="stat-card">
+      <div class="stat-title" style="margin-bottom:.6rem">¿Cómo usar?</div>
+      <div class="tips">
+        <b>📸 Imagen</b> — Arrastra o selecciona una foto<br>
+        <b>📹 Cámara</b> — Activa y apunta al animal<br>
+        <b>Detecta:</b> 🐶 perros · 🐱 gatos · 👤 personas<br>
+        y 75 clases más del dataset COCO
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- Action bar -->
+<div class="action-bar">
+  <button class="btn-action" id="btnMain" disabled onclick="handleMain()">Analizar imagen</button>
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.20.0/dist/tf.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd@2.2.3/dist/coco-ssd.min.js"></script>
 <script>
-// ═══════════════════════════════════════════════════════════
-//  Estado global
-// ═══════════════════════════════════════════════════════════
-const IMG_SIZE = 224;
-let modelo   = null;
-let clasemap = null;   // { "gatos":0, "perros":1 }
-let imagenActual = null;
+// ═══════════════════════════════════════════════════════════════════════
+//  Configuración de clases
+// ═══════════════════════════════════════════════════════════════════════
+const CLASSES = {
+  person:   { emoji:'👤', name:'Persona',  color:'#f59e0b', rgb:'245,158,11'  },
+  dog:      { emoji:'🐶', name:'Perro',    color:'#3b82f6', rgb:'59,130,246'  },
+  cat:      { emoji:'🐱', name:'Gato',     color:'#ec4899', rgb:'236,72,153'  },
+  bird:     { emoji:'🐦', name:'Pájaro',   color:'#10b981', rgb:'16,185,129'  },
+  horse:    { emoji:'🐴', name:'Caballo',  color:'#8b5cf6', rgb:'139,92,246'  },
+  cow:      { emoji:'🐄', name:'Vaca',     color:'#84cc16', rgb:'132,204,22'  },
+  sheep:    { emoji:'🐑', name:'Oveja',    color:'#e2e8f0', rgb:'226,232,240' },
+  bear:     { emoji:'🐻', name:'Oso',      color:'#a16207', rgb:'161,98,7'    },
+  elephant: { emoji:'🐘', name:'Elefante', color:'#94a3b8', rgb:'148,163,184' },
+  zebra:    { emoji:'🦓', name:'Cebra',    color:'#f1f5f9', rgb:'241,245,249' },
+  giraffe:  { emoji:'🦒', name:'Jirafa',   color:'#fbbf24', rgb:'251,191,36'  },
+};
+const DEFAULT_CLASS = { emoji:'📦', name:null, color:'#6b7280', rgb:'107,114,128' };
+function getClass(c){ return CLASSES[c] || { ...DEFAULT_CLASS, name: c }; }
 
-// Cámara
-let stream       = null;
-let camaraActiva = false;
-let facing       = 'user';       // 'user' | 'environment'
+const SCORE_THRESHOLD = 0.40;
+
+// ═══════════════════════════════════════════════════════════════════════
+//  Estado global
+// ═══════════════════════════════════════════════════════════════════════
+let cocoModel  = null;
+let currentTab = 'imagen';
+let cameraActive = false;
+let cameraStream = null;
+let facing       = 'environment';
 let rafId        = null;
+let detecting    = false;
+let lastPreds    = [];
 let frameCount   = 0;
 let t0           = performance.now();
+let currentImage = null;   // HTMLImageElement cargada
 
-// ═══════════════════════════════════════════════════════════
-//  Cargar modelo TF.js
-// ═══════════════════════════════════════════════════════════
-const badge = document.getElementById('tfjs-badge');
+const canvas   = document.getElementById('outputCanvas');
+const ctx      = canvas.getContext('2d');
+const video    = document.getElementById('videoEl');
 
-async function cargarModelo() {
+// ═══════════════════════════════════════════════════════════════════════
+//  Cargar modelo
+// ═══════════════════════════════════════════════════════════════════════
+async function init() {
+  setStatus('loading','Cargando COCO-SSD…');
   try {
-    const [mod, resp] = await Promise.all([
-      tf.loadLayersModel('/static/modelo_tfjs/model.json'),
-      fetch('/static/modelo_tfjs/clases.json')
-    ]);
-    modelo   = mod;
-    clasemap = await resp.json();
-    badge.textContent = '✓ Modelo TF.js cargado · inferencia en el navegador';
-    badge.style.color = '#34d399';
-  } catch (e) {
-    badge.textContent = '⚠ Usando servidor Flask para inferencia';
-    console.warn('TF.js:', e.message);
+    cocoModel = await cocoSsd.load({ base: 'mobilenet_v2' });
+    setStatus('ready','Modelo listo');
+    document.getElementById('loadScreen').style.display = 'none';
+    document.getElementById('btnMain').disabled = false;
+    // Warm-up
+    const tmp = document.createElement('canvas');
+    tmp.width = tmp.height = 224;
+    await cocoModel.detect(tmp);
+  } catch(e) {
+    setStatus('error','Error al cargar modelo');
+    document.getElementById('loadMsg').textContent = '❌ ' + e.message;
   }
 }
 
-// ═══════════════════════════════════════════════════════════
-//  Tabs
-// ═══════════════════════════════════════════════════════════
-function switchTab(tab) {
-  document.querySelectorAll('.tab').forEach((t,i) => t.classList.toggle('active', i === (tab==='imagen'?0:1)));
-  document.getElementById('panel-imagen').style.display = tab === 'imagen' ? 'block' : 'none';
-  document.getElementById('panel-camara').style.display = tab === 'camara' ? 'block' : 'none';
-  if (tab === 'imagen' && camaraActiva) pararCamara();
+function setStatus(state, text) {
+  const dot  = document.getElementById('statusDot');
+  const span = document.getElementById('statusText');
+  dot.className = 'status-dot ' + state;
+  span.textContent = text;
 }
 
-// ═══════════════════════════════════════════════════════════
-//  Panel imagen
-// ═══════════════════════════════════════════════════════════
-const dropZone    = document.getElementById('dropZone');
+// ═══════════════════════════════════════════════════════════════════════
+//  Tabs
+// ═══════════════════════════════════════════════════════════════════════
+function switchTab(tab) {
+  currentTab = tab;
+  document.querySelectorAll('.tab').forEach((t,i) =>
+    t.classList.toggle('active', i === (tab==='imagen'?0:1)));
+
+  if (tab === 'imagen') {
+    stopCamera();
+    document.getElementById('camControls').style.display  = 'none';
+    document.getElementById('fpsBadge').style.display     = 'none';
+    document.getElementById('scanLine').classList.remove('active');
+    document.getElementById('btnMain').textContent        = 'Analizar imagen';
+    document.getElementById('btnMain').className          = 'btn-action';
+    document.getElementById('btnMain').disabled           = !currentImage;
+    if (!currentImage) showDropOverlay();
+  } else {
+    document.getElementById('dropOverlay').classList.add('hidden');
+    document.getElementById('btnMain').textContent = '▶ Iniciar cámara';
+    document.getElementById('btnMain').className   = 'btn-action';
+    document.getElementById('btnMain').disabled    = false;
+    clearCanvas();
+    clearDetections();
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════════════
+//  Drop zone / imagen
+// ═══════════════════════════════════════════════════════════════════════
+function showDropOverlay() {
+  document.getElementById('dropOverlay').classList.remove('hidden');
+}
+
+const dropOverlay = document.getElementById('dropOverlay');
 const fileInput   = document.getElementById('fileInput');
-const previewWrap = document.getElementById('preview-wrap');
-const previewImg  = document.getElementById('preview');
-const btnPredict  = document.getElementById('btnPredict');
 
 ['dragenter','dragover'].forEach(e =>
-  dropZone.addEventListener(e, ev => { ev.preventDefault(); dropZone.classList.add('drag-over'); }));
+  dropOverlay.addEventListener(e, ev => { ev.preventDefault(); dropOverlay.classList.add('drag'); }));
 ['dragleave','drop'].forEach(e =>
-  dropZone.addEventListener(e, ev => { ev.preventDefault(); dropZone.classList.remove('drag-over'); }));
-dropZone.addEventListener('drop', ev => { if (ev.dataTransfer.files[0]) cargarImagen(ev.dataTransfer.files[0]); });
-fileInput.addEventListener('change', () => { if (fileInput.files[0]) cargarImagen(fileInput.files[0]); });
-
-function cargarImagen(file) {
-  imagenActual = file;
-  previewImg.src = URL.createObjectURL(file);
-  previewWrap.style.display = 'block';
-  btnPredict.disabled = false;
-  document.getElementById('resultado').style.display = 'none';
-  document.getElementById('errorMsg').style.display  = 'none';
-}
-
-btnPredict.addEventListener('click', async () => {
-  if (!imagenActual) return;
-  btnPredict.disabled = true;
-  btnPredict.innerHTML = '<span class="spinner"></span>Analizando...';
-  document.getElementById('errorMsg').style.display = 'none';
-  try {
-    const result = modelo ? await predecirTFJS(imagenActual) : await predecirFlask(imagenActual);
-    mostrarResultado(result);
-  } catch (err) {
-    const el = document.getElementById('errorMsg');
-    el.textContent = '❌ ' + err.message; el.style.display = 'block';
-  } finally {
-    btnPredict.disabled = false; btnPredict.textContent = 'Clasificar imagen';
-  }
+  dropOverlay.addEventListener(e, ev => { ev.preventDefault(); dropOverlay.classList.remove('drag'); }));
+dropOverlay.addEventListener('drop', ev => {
+  if (ev.dataTransfer.files[0]) loadImageFile(ev.dataTransfer.files[0]);
+});
+fileInput.addEventListener('change', () => {
+  if (fileInput.files[0]) loadImageFile(fileInput.files[0]);
 });
 
-function mostrarResultado({ clase, confianza, probabilidad }) {
-  const div   = document.getElementById('resultado');
-  const emoji = clase === 'perros' ? '🐶' : '🐱';
-  const nombre = clase.charAt(0).toUpperCase() + clase.slice(1);
-  const probs  = Object.entries(probabilidad).sort((a,b) => b[1]-a[1]);
-  div.innerHTML = `
-    <div class="resultado-clase ${clase}">${emoji} ${nombre}</div>
-    <p class="confianza-label">${confianza}% de confianza</p>
-    ${probs.map(([et, pct]) => `
-      <div class="prob-row">
-        <div class="prob-header"><span>${et.charAt(0).toUpperCase()+et.slice(1)}</span><span>${pct}%</span></div>
-        <div class="bar-bg"><div class="bar-fill ${et}" style="width:${pct}%"></div></div>
-      </div>`).join('')}`;
-  div.style.display = 'block';
-}
-
-// ═══════════════════════════════════════════════════════════
-//  Panel cámara — tiempo real
-// ═══════════════════════════════════════════════════════════
-const video      = document.getElementById('video');
-const canvas     = document.getElementById('canvas-hidden');
-const ctx        = canvas.getContext('2d');
-const predBar    = document.getElementById('predBar');
-const predClase  = document.getElementById('predClase');
-const predConf   = document.getElementById('predConf');
-const confStrip  = document.getElementById('confStrip');
-const fpsBadge   = document.getElementById('fpsBadge');
-const btnCamara  = document.getElementById('btnCamara');
-
-async function iniciarCamara() {
-  const constraints = {
-    video: { facingMode: facing, width: { ideal: 640 }, height: { ideal: 480 } },
-    audio: false
+function loadImageFile(file) {
+  const url = URL.createObjectURL(file);
+  const img = new Image();
+  img.onload = () => {
+    currentImage = img;
+    dropOverlay.classList.add('hidden');
+    document.getElementById('btnMain').disabled = false;
+    document.getElementById('btnMain').textContent = 'Analizar imagen';
+    drawImageToCanvas(img);
+    clearDetections();
   };
-  try {
-    stream = await navigator.mediaDevices.getUserMedia(constraints);
-    video.srcObject = stream;
-    await video.play();
-    camaraActiva = true;
-    btnCamara.textContent = '⏹ Detener cámara';
-    document.getElementById('camError').style.display = 'none';
-    loopInferencia();
-  } catch (e) {
-    const el = document.getElementById('camError');
-    el.textContent = '❌ ' + (e.name === 'NotAllowedError'
-      ? 'Permiso de cámara denegado. Acepta el permiso en el navegador.'
-      : e.message);
-    el.style.display = 'block';
-  }
+  img.src = url;
 }
 
-function pararCamara() {
-  if (rafId) cancelAnimationFrame(rafId);
-  if (stream) stream.getTracks().forEach(t => t.stop());
-  stream = null; camaraActiva = false;
-  btnCamara.textContent = '▶ Iniciar cámara';
-  predBar.style.display = 'none';
-  confStrip.style.width = '0%';
-  fpsBadge.textContent  = '-- fps';
+// ═══════════════════════════════════════════════════════════════════════
+//  Canvas helpers
+// ═══════════════════════════════════════════════════════════════════════
+function resizeCanvas(w, h) {
+  const panel = document.getElementById('canvasPanel');
+  const pw    = panel.clientWidth;
+  const ph    = panel.clientHeight;
+  canvas.width  = pw;
+  canvas.height = ph;
 }
 
-function toggleCamara() {
-  camaraActiva ? pararCamara() : iniciarCamara();
+function drawImageToCanvas(img) {
+  resizeCanvas();
+  const cw = canvas.width, ch = canvas.height;
+  const ratio = Math.min(cw / img.width, ch / img.height);
+  const dw = img.width * ratio, dh = img.height * ratio;
+  const dx = (cw - dw) / 2,    dy = (ch - dh) / 2;
+  ctx.fillStyle = '#000';
+  ctx.fillRect(0, 0, cw, ch);
+  ctx.drawImage(img, dx, dy, dw, dh);
+  return { dx, dy, dw, dh, ratio };
 }
 
-function cambiarCamara(modo) {
-  facing = modo;
-  document.getElementById('btnFrontal').classList.toggle('active', modo === 'user');
-  document.getElementById('btnTrasera').classList.toggle('active', modo === 'environment');
-  // Espejo solo en cámara frontal
-  video.style.transform = modo === 'user' ? 'scaleX(-1)' : 'scaleX(1)';
-  if (camaraActiva) { pararCamara(); iniciarCamara(); }
+function clearCanvas() {
+  ctx.fillStyle = '#000';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
 }
 
-// Captura un frame del video → tensor
-function capturarTensor() {
-  canvas.width  = IMG_SIZE;
-  canvas.height = IMG_SIZE;
-  // Deshacer espejo del CSS para inferencia correcta
+// ═══════════════════════════════════════════════════════════════════════
+//  Dibujar detecciones
+// ═══════════════════════════════════════════════════════════════════════
+function drawCornerBox(x, y, w, h, color, cornerLen) {
+  const c = Math.min(cornerLen, w * .4, h * .4);
   ctx.save();
-  if (facing === 'user') { ctx.translate(IMG_SIZE, 0); ctx.scale(-1, 1); }
-  ctx.drawImage(video, 0, 0, IMG_SIZE, IMG_SIZE);
+  ctx.strokeStyle = color;
+  ctx.lineWidth   = 2.5;
+  ctx.lineCap     = 'round';
+  ctx.shadowColor = color;
+  ctx.shadowBlur  = 10;
+  const pts = [
+    [[x+c,y],[x,y],[x,y+c]],
+    [[x+w-c,y],[x+w,y],[x+w,y+c]],
+    [[x+c,y+h],[x,y+h],[x,y+h-c]],
+    [[x+w-c,y+h],[x+w,y+h],[x+w,y+h-c]],
+  ];
+  pts.forEach(([s,m,e]) => {
+    ctx.beginPath(); ctx.moveTo(...s); ctx.lineTo(...m); ctx.lineTo(...e); ctx.stroke();
+  });
   ctx.restore();
-  return tf.tidy(() =>
-    tf.browser.fromPixels(canvas).toFloat().div(255).expandDims(0)
-  );
 }
 
-const COLORES_CLASE = { perros: '#60a5fa', gatos: '#f9a8d4' };
+function drawLabel(x, y, text, color) {
+  const fs = Math.max(13, canvas.width * .022);
+  ctx.font = `bold ${fs}px 'Segoe UI', sans-serif`;
+  const tw = ctx.measureText(text).width;
+  const pad = 8, lh = fs + pad * 1.6;
+  const lx = Math.max(0, x), ly = Math.max(lh, y - 4);
 
-async function loopInferencia() {
-  if (!camaraActiva) return;
+  // Pill background
+  ctx.save();
+  ctx.fillStyle = color;
+  ctx.shadowColor = color; ctx.shadowBlur = 8;
+  const r = lh / 2;
+  ctx.beginPath();
+  ctx.moveTo(lx + r, ly - lh); ctx.lineTo(lx + tw + pad * 2 - r, ly - lh);
+  ctx.arcTo(lx + tw + pad * 2, ly - lh, lx + tw + pad * 2, ly, r);
+  ctx.lineTo(lx + tw + pad * 2, ly); ctx.lineTo(lx, ly);
+  ctx.arcTo(lx, ly - lh, lx + r, ly - lh, r);
+  ctx.closePath(); ctx.fill();
+  ctx.restore();
 
+  // Text
+  ctx.fillStyle = '#fff';
+  ctx.font = `bold ${fs}px 'Segoe UI', sans-serif`;
+  ctx.fillText(text, lx + pad, ly - pad * .8);
+}
+
+function drawPredictions(preds) {
+  const cornerLen = canvas.width * 0.04;
+  preds.forEach(p => {
+    const [x, y, w, h] = p.bbox;
+    const cfg   = getClass(p.class);
+    const pct   = Math.round(p.score * 100);
+    const label = `${cfg.emoji} ${cfg.name}  ${pct}%`;
+    drawCornerBox(x, y, w, h, cfg.color, cornerLen);
+    drawLabel(x, y, label, cfg.color);
+  });
+}
+
+// ═══════════════════════════════════════════════════════════════════════
+//  Stats panel
+// ═══════════════════════════════════════════════════════════════════════
+function updateDetections(preds) {
+  const list  = document.getElementById('detList');
+  const count = document.getElementById('detCount');
+  const sumCard = document.getElementById('summaryCard');
+  const sumRow  = document.getElementById('summaryRow');
+
+  count.textContent = preds.length;
+
+  if (!preds.length) {
+    list.innerHTML = '<p class="no-dets">No se detectaron objetos</p>';
+    sumCard.style.display = 'none';
+    return;
+  }
+
+  list.innerHTML = preds.map(p => {
+    const cfg = getClass(p.class);
+    const pct = Math.round(p.score * 100);
+    return `<div class="det-card" style="--c:${cfg.color}">
+      <div class="det-emoji">${cfg.emoji}</div>
+      <div class="det-info">
+        <div class="det-name">${cfg.name}</div>
+        <div class="det-bar"><div class="det-fill" style="width:${pct}%"></div></div>
+      </div>
+      <div class="det-pct">${pct}%</div>
+    </div>`;
+  }).join('');
+
+  // Summary
+  const counts = {};
+  preds.forEach(p => {
+    const cfg = getClass(p.class);
+    counts[p.class] = counts[p.class] || { cfg, n: 0 };
+    counts[p.class].n++;
+  });
+  sumRow.innerHTML = Object.values(counts).map(({cfg, n}) =>
+    `<div class="summary-pill">
+       ${cfg.emoji} <span>${n}</span> ${cfg.name}${n>1?'s':''}
+     </div>`
+  ).join('');
+  sumCard.style.display = 'block';
+}
+
+function clearDetections() {
+  document.getElementById('detList').innerHTML = '<p class="no-dets">Sube una imagen o activa la cámara</p>';
+  document.getElementById('detCount').textContent = '0';
+  document.getElementById('summaryCard').style.display = 'none';
+}
+
+// ═══════════════════════════════════════════════════════════════════════
+//  Analizar imagen estática
+// ═══════════════════════════════════════════════════════════════════════
+async function analyzeImage() {
+  if (!cocoModel || !currentImage) return;
+  const btn = document.getElementById('btnMain');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span>Analizando…';
+  document.getElementById('scanLine').classList.add('active');
+
+  const layout = drawImageToCanvas(currentImage);
+
+  // Detectar sobre el canvas (coordenadas ya en espacio del canvas)
+  const preds = (await cocoModel.detect(canvas))
+    .filter(p => p.score >= SCORE_THRESHOLD);
+
+  document.getElementById('scanLine').classList.remove('active');
+
+  // Redibujar imagen limpia + cajas encima
+  drawImageToCanvas(currentImage);
+  drawPredictions(preds);
+  updateDetections(preds);
+
+  btn.disabled  = false;
+  btn.textContent = 'Analizar imagen';
+}
+
+// ═══════════════════════════════════════════════════════════════════════
+//  Cámara en tiempo real
+// ═══════════════════════════════════════════════════════════════════════
+async function startCamera() {
+  const btn = document.getElementById('btnMain');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span>Iniciando…';
+
+  try {
+    cameraStream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: facing, width:{ideal:1280}, height:{ideal:720} },
+      audio: false
+    });
+    video.srcObject = cameraStream;
+    await video.play();
+
+    cameraActive = true;
+    document.getElementById('camControls').style.display = 'flex';
+    document.getElementById('fpsBadge').style.display    = 'block';
+    btn.textContent  = '⏹ Detener cámara';
+    btn.className    = 'btn-action danger';
+    btn.disabled     = false;
+
+    frameCount = 0; t0 = performance.now();
+    cameraLoop();
+  } catch(e) {
+    btn.textContent = '▶ Iniciar cámara';
+    btn.disabled    = false;
+    clearDetections();
+    document.getElementById('detList').innerHTML =
+      `<p class="no-dets" style="color:#f87171">❌ ${e.name === 'NotAllowedError' ? 'Permiso denegado — acepta el acceso a la cámara' : e.message}</p>`;
+  }
+}
+
+function stopCamera() {
+  if (!cameraActive) return;
+  if (rafId) cancelAnimationFrame(rafId);
+  if (cameraStream) cameraStream.getTracks().forEach(t => t.stop());
+  cameraStream = null; cameraActive = false; detecting = false; lastPreds = [];
+  document.getElementById('camControls').style.display = 'none';
+  document.getElementById('fpsBadge').style.display    = 'none';
+  clearCanvas();
+  clearDetections();
+  const btn = document.getElementById('btnMain');
+  btn.textContent = '▶ Iniciar cámara';
+  btn.className   = 'btn-action';
+}
+
+function flipCam(mode) {
+  facing = mode;
+  document.getElementById('btnFront').classList.toggle('active', mode==='user');
+  document.getElementById('btnBack').classList.toggle('active',  mode==='environment');
+  if (cameraActive) { stopCamera(); startCamera(); }
+}
+
+function cameraLoop() {
+  if (!cameraActive) return;
   frameCount++;
-  const ahora = performance.now();
+  const now = performance.now();
 
-  // Inferencia cada 6 frames ≈ 10 fps de inferencia con cámara a 60 fps
-  if (frameCount % 6 === 0 && video.readyState >= 2) {
-    try {
-      let prob;
-      if (modelo) {
-        const t   = capturarTensor();
-        const out = modelo.predict(t);
-        prob = (await out.data())[0];
-        t.dispose(); out.dispose();
-      } else {
-        // Fallback: toma captura y manda a Flask
-        canvas.width = IMG_SIZE; canvas.height = IMG_SIZE;
-        ctx.drawImage(video, 0, 0, IMG_SIZE, IMG_SIZE);
-        const blob = await new Promise(r => canvas.toBlob(r, 'image/jpeg', 0.8));
-        const fd   = new FormData(); fd.append('imagen', blob, 'frame.jpg');
-        const res  = await fetch('/api/predecir', { method:'POST', body: fd });
-        const json = await res.json();
-        prob = json.probabilidad?.perros / 100 ?? 0.5;
-      }
+  if (video.readyState >= 2) {
+    resizeCanvas();
+    // Espejo en cámara frontal
+    ctx.save();
+    if (facing === 'user') { ctx.translate(canvas.width,0); ctx.scale(-1,1); }
+    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+    ctx.restore();
 
-      const idx       = prob > 0.5 ? 1 : 0;
-      const inv       = clasemap ? Object.fromEntries(Object.entries(clasemap).map(([k,v])=>[v,k])) : {0:'gatos',1:'perros'};
-      const clase     = inv[idx] ?? (idx===1?'perros':'gatos');
-      const confianza = idx === 1 ? prob : 1 - prob;
+    // Detección async cada 4 frames
+    if (frameCount % 4 === 0 && !detecting && cocoModel) {
+      detecting = true;
+      cocoModel.detect(canvas).then(preds => {
+        lastPreds = preds.filter(p => p.score >= SCORE_THRESHOLD);
+        detecting = false;
+        updateDetections(lastPreds);
+      }).catch(() => { detecting = false; });
+    }
 
-      predClase.textContent = (clase === 'perros' ? '🐶' : '🐱') + '  ' + clase.toUpperCase();
-      predClase.className   = `pred-clase ${clase}`;
-      predConf.textContent  = `${(confianza*100).toFixed(0)}% de confianza`;
-      confStrip.style.width = `${confianza*100}%`;
-      confStrip.style.background = `linear-gradient(90deg, ${COLORES_CLASE[clase]}, ${COLORES_CLASE[clase]}88)`;
-      predBar.style.display = 'block';
-    } catch (_) {}
+    drawPredictions(lastPreds);
   }
 
-  // FPS display cada 30 frames
+  // FPS
   if (frameCount % 30 === 0) {
-    const fps = (30 / ((ahora - t0) / 1000)).toFixed(0);
-    fpsBadge.textContent = `${fps} fps`;
-    t0 = ahora;
+    const fps = (30000 / (now - t0)).toFixed(0);
+    document.getElementById('fpsBadge').textContent = fps + ' fps';
+    t0 = now;
   }
 
-  rafId = requestAnimationFrame(loopInferencia);
+  rafId = requestAnimationFrame(cameraLoop);
 }
 
-// ═══════════════════════════════════════════════════════════
-//  Inferencia compartida
-// ═══════════════════════════════════════════════════════════
-async function predecirTFJS(file) {
-  const bitmap = await createImageBitmap(file);
-  const tensor = tf.tidy(() =>
-    tf.browser.fromPixels(bitmap).resizeBilinear([IMG_SIZE,IMG_SIZE]).toFloat().div(255).expandDims(0)
-  );
-  const out  = modelo.predict(tensor);
-  const prob = (await out.data())[0];
-  tensor.dispose(); out.dispose();
-
-  const inv   = Object.fromEntries(Object.entries(clasemap).map(([k,v])=>[v,k]));
-  const idx   = prob > 0.5 ? 1 : 0;
-  const clase = inv[idx] ?? String(idx);
-  const conf  = idx === 1 ? prob : 1 - prob;
-  return {
-    clase, confianza: +(conf*100).toFixed(2),
-    probabilidad: { [inv[0]??'0']: +((1-prob)*100).toFixed(2), [inv[1]??'1']: +(prob*100).toFixed(2) }
-  };
+// ═══════════════════════════════════════════════════════════════════════
+//  Botón principal
+// ═══════════════════════════════════════════════════════════════════════
+function handleMain() {
+  if (currentTab === 'imagen') {
+    analyzeImage();
+  } else {
+    cameraActive ? stopCamera() : startCamera();
+  }
 }
 
-async function predecirFlask(file) {
-  const fd = new FormData(); fd.append('imagen', file);
-  const r  = await fetch('/api/predecir', { method:'POST', body:fd });
-  if (!r.ok) { const e = await r.json(); throw new Error(e.error || 'Error servidor'); }
-  return r.json();
-}
-
-// ═══════════════════════════════════════════════════════════
+// ═══════════════════════════════════════════════════════════════════════
 //  Init
-// ═══════════════════════════════════════════════════════════
-cargarModelo();
+// ═══════════════════════════════════════════════════════════════════════
+window.addEventListener('resize', () => {
+  if (currentImage) drawImageToCanvas(currentImage);
+  else resizeCanvas();
+});
+resizeCanvas();
+init();
 </script>
 </body>
 </html>
